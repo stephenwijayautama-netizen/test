@@ -7,8 +7,10 @@
     <title>Home</title>
 </head>
 <body>
+    <!-- Top Banners -->
+    <div id="topBannerContainer" class="w-full"></div>
+
     <!-- Include this script tag or install `@tailwindplus/elements` via npm: -->
-<!-- <script src="https://cdn.jsdelivr.net/npm/@tailwindplus/elements@1" type="module"></script> -->
 <header class="bg-white shadow-sm my-10">
   <nav aria-label="Global" class="mx-auto flex max-w-7xl items-center justify-between p-6 lg:px-8">
     <div class="flex lg:flex-1">
@@ -182,15 +184,15 @@
       </div>
     </dialog>
   </el-dialog>
-  <div class="w-full flex justify-center pb-6">
+  <div class="w-full flex flex-col items-center pb-6 gap-4">
     <div class="relative w-full max-w-md">
-      <input
-        id="searchInput"
+      <input 
+        id="searchInput" 
         class="w-full bg-transparent placeholder:text-slate-400 text-slate-700 text-sm border border-slate-200 rounded-md pl-3 pr-28 py-2 transition duration-300 ease focus:outline-none focus:border-slate-400 hover:border-slate-300 shadow-sm focus:shadow"
         placeholder="Cari domain..." 
       />
-      <button
-        id="searchBtn"
+      <button 
+        id="searchBtn" 
         class="absolute top-1 right-1 flex items-center rounded bg-slate-800 py-1 px-2.5 border border-transparent text-center text-sm text-white transition-all shadow-sm hover:shadow focus:bg-slate-700 focus:shadow-none active:bg-slate-700 hover:bg-slate-700 active:shadow-none disabled:pointer-events-none disabled:opacity-50 disabled:shadow-none"
         type="button"
       >
@@ -199,6 +201,11 @@
         </svg>
         Search
       </button> 
+    </div>
+
+    <!-- Spotlight Domains -->
+    <div id="spotlightContainer" class="flex flex-wrap justify-center gap-2 max-w-2xl px-4">
+      <!-- Spotlight items will be injected here -->
     </div>
   </div>
 </header>
@@ -209,11 +216,12 @@
 
         <div class="mt-4 border border-slate-200 rounded-lg overflow-hidden">
             <table class="w-full text-left text-sm text-slate-700">
-                <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+                <thead class="bg-slate-50 text-slate-600 font-bold text-[11px] uppercase tracking-wider border-b border-slate-200">
                     <tr>
-                        <th class="px-4 py-3">Domain</th>
-                        <th class="px-4 py-3">Status</th>
-                        <th class="px-4 py-3">Keterangan</th>
+                        <th class="px-4 py-4">Domain</th>
+                        <th class="px-4 py-4">Status</th>
+                        <th class="px-4 py-4">Harga</th>
+                        <th class="px-4 py-4 text-right">Aksi</th>
                     </tr>
                 </thead>
                 <tbody id="domainResults" class="divide-y divide-slate-200 bg-white">
@@ -226,63 +234,165 @@
     </div>
 
     <script>
-        document.getElementById('searchBtn').addEventListener('click', function() {
-            const query = document.getElementById('searchInput').value;
-            const alertBox = document.getElementById('alertMessage');
+        // Formatter untuk IDR
+        const idrFormatter = new Intl.NumberFormat('id-ID', {
+            style: 'currency',
+            currency: 'IDR',
+            minimumFractionDigits: 0
+        });
+
+        // Function to load data and config
+        async function fetchDomainData() {
             const tbody = document.getElementById('domainResults');
+            const alertBox = document.getElementById('alertMessage');
+            const spotlightContainer = document.getElementById('spotlightContainer');
+            const topBannerContainer = document.getElementById('topBannerContainer');
+            const query = document.getElementById('searchInput').value.trim();
             
-            // Tampilkan loading
-            tbody.innerHTML = '<tr><td colspan="3" class="px-4 py-3 text-center text-slate-500">Mencari data...</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-slate-500">Mencari data...</td></tr>';
             alertBox.classList.add('hidden');
 
-            fetch('http://127.0.0.1:8000/api/domain', {
-                method: 'GET',
-                headers: { 
-                    'Content-Type': 'application/json', 
-                    'Accept': 'application/json' 
-                }
-            })
-            .then(async res => {
-                const data = await res.json();
+            try {
+                // Use relative URL to avoid port issues (8000 vs 8001)
+                const res = await fetch('/api/domain', {
+                    method: 'GET',
+                    headers: { 
+                        'Content-Type': 'application/json', 
+                        'Accept': 'application/json' 
+                    }
+                });
+
+                const jsonResponse = await res.json();
                 if (!res.ok) {
-                    const errors = data.errors ? Object.values(data.errors).flat().join(' ') : (data.message || 'Gagal mengambil data.');
+                    const errors = jsonResponse.errors ? Object.values(jsonResponse.errors).flat().join(' ') : (jsonResponse.message || 'Gagal mengambil data.');
                     throw new Error(errors);
                 }
-                return data;
-            })
-            .then(data => {
-                alertBox.textContent = '✅ Data domain berhasil ditampilkan!';
+
+                const dataObj = jsonResponse.data || {};
+                const config = dataObj.config || {};
+                const extensions = dataObj.extensions || [];
+                const spotlights = config.SEARCH_DOMAIN_SPOTLIGHT || [];
+
+                // Render Banners if they exist
+                if (config.SEARCH_DOMAIN_BANNER_TOP_DEKSTOP || config.SEARCH_DOMAIN_BANNER_TOP_MOBILE) {
+                    topBannerContainer.innerHTML = `
+                        <div class="w-full">
+                            ${config.SEARCH_DOMAIN_BANNER_TOP_DEKSTOP ? `
+                                <a href="${config.SEARCH_DOMAIN_BANNER_TOP_DESKTOP_LINK || '#'}" class="hidden md:block w-full">
+                                    <img src="${config.SEARCH_DOMAIN_BANNER_TOP_DEKSTOP}" alt="Desktop Banner" class="w-full h-auto object-cover" />
+                                </a>
+                            ` : ''}
+                            ${config.SEARCH_DOMAIN_BANNER_TOP_MOBILE ? `
+                                <a href="${config.SEARCH_DOMAIN_BANNER_TOP_MOBILE_LINK || '#'}" class="block md:hidden w-full">
+                                    <img src="${config.SEARCH_DOMAIN_BANNER_TOP_MOBILE}" alt="Mobile Banner" class="w-full h-auto object-cover" />
+                                </a>
+                            ` : ''}
+                        </div>
+                    `;
+                }
+
+                // Render Spotlight
+                if (spotlights.length > 0) {
+                    spotlightContainer.innerHTML = `
+                        <span class="text-[10px] uppercase font-bold text-slate-400 w-full text-center mb-1">Spotlight:</span>
+                        <div class="flex flex-wrap justify-center gap-2">
+                            ${spotlights.map(ext => `
+                                <button onclick="document.getElementById('searchInput').value='${ext}'; document.getElementById('searchBtn').click()" 
+                                        class="px-3 py-1 bg-white hover:bg-slate-50 text-slate-600 text-[10px] font-bold rounded-full transition-all border border-slate-200 shadow-sm hover:shadow-md">
+                                    ${ext}
+                                </button>
+                            `).join('')}
+                        </div>
+                    `;
+                }
+
+                alertBox.textContent = '✅ Data domain berhasil diperbarui!';
                 alertBox.className = 'mb-4 px-4 py-3 rounded-lg text-sm font-medium bg-green-100 text-green-700';
                 alertBox.classList.remove('hidden');
 
-                // Mengolah data (menangani jika return list atau response form wrapped `data.data`)
-                const domains = Array.isArray(data) ? data : (data.data || []);
-                
-                // Filter client-side jika query isian search bar digunakan
-                const filtered = query ? domains.filter(d => d.domain && d.domain.toLowerCase().includes(query.toLowerCase())) : domains;
+                // Logic to handle full domain search (e.g., "shrnys.com") or name-only search
+                let namePart = "";
+                let finalExtensions = extensions;
 
-                if (filtered.length > 0) {
-                    tbody.innerHTML = filtered.map(item => `
-                        <tr class="hover:bg-slate-50">
-                            <td class="px-4 py-3 font-medium text-slate-900">${item.domain || '-'}</td>
-                            <td class="px-4 py-3">
-                                <span class="px-2 py-1 rounded text-xs font-semibold ${item.status_domain === 'active' || item.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-700'}">
-                                    ${item.status_domain || item.status || '-'}
+                if (query) {
+                    if (query.includes('.')) {
+                        const lastDotIndex = query.lastIndexOf('.');
+                        namePart = query.substring(0, lastDotIndex);
+                        const extPart = query.substring(lastDotIndex + 1);
+                        
+                        finalExtensions = extensions.filter(e => 
+                            e.extension.toLowerCase().startsWith(extPart.toLowerCase())
+                        );
+                    } else {
+                        const matchingExts = extensions.filter(e => 
+                            e.extension.toLowerCase().includes(query.toLowerCase())
+                        );
+                        
+                        if (matchingExts.length > 0) {
+                            finalExtensions = matchingExts;
+                        } else {
+                            namePart = query;
+                            finalExtensions = extensions;
+                        }
+                    }
+                }
+
+                // Limit results based on config
+                const limit = parseInt(config.SEARCH_DOMAIN_LIMIT_SHOW_DOMAIN) || 15;
+                const limitedResults = finalExtensions.slice(0, limit);
+
+                if (limitedResults.length > 0) {
+                    tbody.innerHTML = limitedResults.map(item => `
+                        <tr class="hover:bg-slate-50 transition-colors">
+                            <td class="px-4 py-4">
+                                <div class="flex flex-col">
+                                    <span class="font-bold text-slate-900 text-base leading-tight">
+                                        ${namePart ? `<span class="text-slate-400 font-medium">${namePart}.</span>` : '.'}${item.extension}
+                                    </span>
+                                    <span class="text-[10px] text-slate-400 font-semibold uppercase tracking-wider mt-0.5">
+                                        ${item.categories[0] || 'Other'}
+                                    </span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4">
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-green-100 text-green-700">
+                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-3.5 h-3.5">
+                                        <path fill-rule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm3.857-9.809a.75.75 0 0 0-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 1 0-1.06 1.061l2.5 2.5a.75.75 0 0 0 1.137-.089l4-5.5Z" clip-rule="evenodd" />
+                                    </svg>
+                                    Tersedia
                                 </span>
                             </td>
-                            <td class="px-4 py-3">${item.keterangan || '-'}</td>
+                            <td class="px-4 py-4">
+                                <div class="flex flex-col">
+                                    <span class="text-sm font-bold text-slate-800">${idrFormatter.format(item.register[0])}</span>
+                                    <span class="text-[10px] text-slate-400">Pendaftaran</span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4 text-right">
+                                <button class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg shadow-sm hover:shadow transition-all group overflow-hidden relative">
+                                    <span class="relative z-10">Daftar</span>
+                                    <div class="absolute inset-0 bg-white/10 translate-y-full group-hover:translate-y-0 transition-transform duration-200"></div>
+                                </button>
+                            </td>
                         </tr>
                     `).join('');
                 } else {
-                    tbody.innerHTML = '<tr><td colspan="3" class="px-4 py-3 text-center text-slate-500">Tidak ada domain yang ditemukan.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-12 text-center text-slate-500 font-medium">Buset, domain ini belum tersedia di list kita. Cari yang lain yuk!</td></tr>';
                 }
-            })
-            .catch(error => {
+
+            } catch (error) {
                 alertBox.textContent = '❌ Error: ' + error.message;
                 alertBox.className = 'mb-4 px-4 py-3 rounded-lg text-sm font-medium bg-red-100 text-red-700';
                 alertBox.classList.remove('hidden');
-                tbody.innerHTML = '<tr><td colspan="3" class="px-4 py-3 text-center text-red-500">Gagal memuat data</td></tr>';
-            });
+                tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-3 text-center text-red-500">Gagal memuat data</td></tr>';
+            }
+        }
+
+        document.getElementById('searchBtn').addEventListener('click', fetchDomainData);
+        
+        // Initial load to show spotlight even before search
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchDomainData();
         });
     </script>
  </div>
